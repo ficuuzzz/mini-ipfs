@@ -1,0 +1,121 @@
+name: mini-ipfs
+
+services:
+  db1:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: mini_ipfs
+      POSTGRES_USER: mini_ipfs
+      POSTGRES_PASSWORD: mini_ipfs_dev
+    volumes:
+      - db1_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mini_ipfs -d mini_ipfs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  db2:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: mini_ipfs
+      POSTGRES_USER: mini_ipfs
+      POSTGRES_PASSWORD: mini_ipfs_dev
+    volumes:
+      - db2_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mini_ipfs -d mini_ipfs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  db3:
+    profiles: ["extra"]
+    image: postgres:17
+    environment:
+      POSTGRES_DB: mini_ipfs
+      POSTGRES_USER: mini_ipfs
+      POSTGRES_PASSWORD: mini_ipfs_dev
+    volumes:
+      - db3_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mini_ipfs -d mini_ipfs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  node1:
+    build:
+      context: .
+      dockerfile: ipfs_node/Dockerfile
+    image: mini-ipfs-node:dev
+    environment:
+      DATABASE_URL: postgresql+psycopg://mini_ipfs:mini_ipfs_dev@db1:5432/mini_ipfs
+      IPFS_PEER: http://node2:8000
+      NODE_URL: http://node1:8000
+    ports:
+      - "127.0.0.1:8001:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/peers', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      db1:
+        condition: service_healthy
+
+  node2:
+    image: mini-ipfs-node:dev
+    environment:
+      DATABASE_URL: postgresql+psycopg://mini_ipfs:mini_ipfs_dev@db2:5432/mini_ipfs
+      IPFS_PEER: http://node1:8000
+      NODE_URL: http://node2:8000
+    ports:
+      - "127.0.0.1:8002:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/peers', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      db2:
+        condition: service_healthy
+
+  node3:
+    profiles: ["extra"]
+    image: mini-ipfs-node:dev
+    environment:
+      DATABASE_URL: postgresql+psycopg://mini_ipfs:mini_ipfs_dev@db3:5432/mini_ipfs
+      IPFS_PEER: http://node1:8000
+      NODE_URL: http://node3:8000
+    ports:
+      - "127.0.0.1:8003:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/peers', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      db3:
+        condition: service_healthy
+        
+  uploader:
+    build:
+      context: .
+      dockerfile: uploader/Dockerfile
+    image: mini-ipfs-uploader:dev
+    environment:
+      IPFS_URL: http://node1:8000
+    ports:
+      - "127.0.0.1:8010:8000"
+    depends_on:
+      node1:
+        condition: service_healthy
+
+volumes:
+  db1_data:
+  db2_data:
+  db3_data:
