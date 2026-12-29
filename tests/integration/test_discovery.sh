@@ -123,4 +123,3 @@ cmp "$TEST_DIR/original.bin" "$TEST_DIR/restored.bin"
 sha256sum "$TEST_DIR/original.bin" "$TEST_DIR/restored.bin"
 
 echo "SUCCESS: Discovery integration test passed"
-bash tests/integration/test_discovery.sh
